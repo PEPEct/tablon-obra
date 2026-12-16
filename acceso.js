@@ -17,8 +17,9 @@ const doc=p=>{const[collection,id]=p.split('/');return{
   delete:()=>write(sb.from('docs').delete().eq('collection',collection).eq('id',id),()=>rows.delete(p)),
   onSnapshot:f=>{const g=()=>f(snap(rows.get(p)));subs.push(g);if(loaded)g()}}};
 window.tablonDb={doc,collection:c=>({onSnapshot:f=>{const g=()=>f({docs:[...rows.values()].filter(r=>r.collection===c).map(snap)});subs.push(g);if(loaded)g()}})};
-async function accesos(body){
-  const{data,error}=await sb.functions.invoke('accesos',{body});
+const accesos=body=>call('accesos',body),telegram=body=>call('telegram',body);
+async function call(fn,body){
+  const{data,error}=await sb.functions.invoke(fn,{body});
   if(!error)return data;
   let m='';try{m=(await error.context.json()).error}catch{}
   throw Error(m||'No hay conexión. Inténtalo de nuevo.')}
@@ -32,8 +33,21 @@ async function enter(){
   addEventListener('online',quiet);document.addEventListener('visibilitychange',()=>{if(!document.hidden)quiet()});
   window.arrancarTablon();
   for(let w=2000;;w=Math.min(w*2,30000)){try{await reload();break}catch(e){console.error(e);$('state').hidden=false;$('state').textContent='No se han podido cargar las tareas. Reintentando…';await new Promise(r=>setTimeout(r,w))}}
-  list();
+  list();tgState();
 }
+// Avisos por Telegram
+const nombre=id=>[...$('me').options].find(o=>o.value===id)?.textContent||'';
+let tgWait;
+function tgShow(person,m,ok=true){$('t-on').hidden=!!person;$('t-try').hidden=$('t-off').hidden=!person;if(person)$('t-l').hidden=true;say('t-m',m||(person?`Conectado. Recibes los avisos de ${nombre(person)||'tu nombre'}.`:'Sin conectar.'),ok)}
+async function tgState(){try{const{person}=await telegram({action:'estado'});tgShow(person);return person}catch(e){tgShow(null,e.message,false)}}
+const tgDo=(id,f)=>$(id).onclick=async()=>{$(id).disabled=true;try{await f()}catch(e){say('t-m',e.message)}$(id).disabled=false};
+tgDo('t-on',async()=>{const person=$('me').value,{url}=await telegram({action:'conectar',person});
+  if(!/^https:\/\/t\.me\//.test(url))throw Error('Respuesta inesperada.');
+  $('t-a').href=url;$('t-l').hidden=false;say('t-m',`Recibirás los avisos de ${nombre(person)}. Abre Telegram y pulsa «Iniciar». El enlace dura 15 minutos.`,true);
+  clearInterval(tgWait);let n=0;tgWait=setInterval(async()=>{if(++n>60)return clearInterval(tgWait);if(document.hidden)return;
+    try{const r=await telegram({action:'estado'});if(r.person){clearInterval(tgWait);tgShow(r.person)}}catch{}},5000)});
+tgDo('t-try',async()=>{await telegram({action:'prueba'});say('t-m','Enviado. Mira tu Telegram.',true)});
+tgDo('t-off',async()=>{await telegram({action:'desconectar'});tgShow(null,'Desconectado. Ya no recibirás avisos.')});
 async function list(){
   try{const{members,me}=await accesos({action:'lista'});
     $('l-a').replaceChildren(...members.map(m=>{const li=document.createElement('li'),s=document.createElement('span');const tv=m.role==='tele',name=tv?'Tele de la caseta':m.email;s.textContent=name;li.append(s);
