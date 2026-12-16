@@ -1,5 +1,6 @@
 // Altas con código de invitación de un solo uso, y gestión de quién tiene acceso.
-// Hace su propia comprobación: "alta" exige un código válido; el resto, una sesión de un miembro.
+// Las teles se conectan con un código corto y solo pueden leer.
+// Hace su propia comprobación: "alta" y "tele" exigen un código válido; el resto, una sesión de una persona con acceso.
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -17,9 +18,9 @@ async function hash(c: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(c));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-function newCode() {
+function newCode(n = 16) {
   let s = "";
-  while (s.length < 16) for (const b of crypto.getRandomValues(new Uint8Array(24))) if (b < 248 && s.length < 16) s += ABC[b % 31];
+  while (s.length < n) for (const b of crypto.getRandomValues(new Uint8Array(24))) if (b < 248 && s.length < n) s += ABC[b % 31];
   return s;
 }
 const mail = (e: unknown) => {
@@ -33,7 +34,7 @@ async function alta(b: Record<string, unknown>) {
   const email = mail(b.email), password = String(b.password ?? "");
   if (password.length < 10 || password.length > 72) throw new Aviso("La contraseña debe tener entre 10 y 72 caracteres.");
   const code_hash = await hash(norm(b.code)), bad = "El código no es válido para ese correo, ha caducado o ya se ha usado.";
-  const inv = must(await admin.from("invites").select("email").eq("code_hash", code_hash).is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle()) as { email: string | null } | null;
+  const inv = must(await admin.from("invites").select("email").eq("code_hash", code_hash).eq("kind", "persona").is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle()) as { email: string | null } | null;
   if (!inv || (inv.email && inv.email !== email)) throw new Aviso(bad);
   const member = must(await admin.from("members").select("user_id").eq("email", email).maybeSingle()) as { user_id: string } | null;
   // El código inicial, sin correo, solo sirve para el primer acceso.
@@ -71,11 +72,23 @@ async function alta(b: Record<string, unknown>) {
   }
 }
 
+async function tele(b: Record<string, unknown>) {
+  const now = new Date().toISOString();
+  const used = must(await admin.from("invites").update({ used_at: now }).eq("code_hash", await hash(norm(b.code))).eq("kind", "tele").is("used_at", null).gt("expires_at", now).select("code_hash")) as unknown[];
+  if (!used.length) throw new Aviso("El código no es válido o ha caducado. Crea otro en Configuración.");
+  const email = `tele-${crypto.randomUUID()}@tele.invalid`, password = newCode(40);
+  const r = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (r.error) throw r.error;
+  const { error } = await admin.from("members").insert({ user_id: r.data.user!.id, email, role: "tele" });
+  if (error) { await admin.auth.admin.deleteUser(r.data.user!.id); throw error; }
+  return { email, password };
+}
+
 async function miembro(req: Request) {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data } = await admin.auth.getUser(jwt);
   if (!data?.user) throw new Aviso("Vuelve a iniciar sesión.");
-  const m = must(await admin.from("members").select("user_id,email").eq("user_id", data.user.id).maybeSingle()) as { user_id: string; email: string } | null;
+  const m = must(await admin.from("members").select("user_id,email").eq("user_id", data.user.id).eq("role", "editor").maybeSingle()) as { user_id: string; email: string } | null;
   if (!m) throw new Aviso("Tu correo no tiene acceso a este tablón.");
   return m;
 }
@@ -87,13 +100,20 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return out({ error: "Método no permitido." }, 405);
     const b = await req.json().catch(() => ({}));
     if (b.action === "alta") return out(await alta(b));
+    if (b.action === "tele") return out(await tele(b));
     const yo = await miembro(req);
-    if (b.action === "lista") return out({ members: must(await admin.from("members").select("user_id,email").order("created_at")), me: yo.user_id });
+    if (b.action === "lista") return out({ members: must(await admin.from("members").select("user_id,email,role,created_at").order("created_at")), me: yo.user_id });
     if (b.action === "invitar") {
       const email = mail(b.email), code = newCode();
-      must(await admin.from("invites").delete().eq("email", email).is("used_at", null));
+      must(await admin.from("invites").delete().eq("email", email).eq("kind", "persona").is("used_at", null));
       must(await admin.from("invites").insert({ code_hash: await hash(code), email, created_by: yo.user_id, expires_at: new Date(Date.now() + 7 * 864e5).toISOString() }));
       return out({ code: code.match(/.{4}/g)!.join("-") });
+    }
+    if (b.action === "codigo-tele") {
+      const code = newCode(8);
+      must(await admin.from("invites").delete().eq("kind", "tele").is("used_at", null));
+      must(await admin.from("invites").insert({ code_hash: await hash(code), kind: "tele", created_by: yo.user_id, expires_at: new Date(Date.now() + 30 * 6e4).toISOString() }));
+      return out({ code: code.slice(0, 4) + "-" + code.slice(4) });
     }
     if (b.action === "quitar") {
       if (b.user_id === yo.user_id) throw new Aviso("No puedes quitarte el acceso a ti mismo.");

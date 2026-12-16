@@ -3,6 +3,7 @@
 Tablón de tareas para equipos de obra, con plan semanal, frenos y causas de retraso.
 
 - `index.html`, `app.js`: el tablón. `acceso.js`: acceso y conexión con Supabase.
+- `tele.html`, `tele.js`: vista para tele, solo lectura. Usa `vendor/supabase-tele.js`, la misma librería adaptada a navegadores antiguos.
 - `supabase/functions/accesos`: función que crea accesos con códigos de un solo uso.
 - `vendor/supabase.js`: supabase-js 2.120.1 (licencia MIT).
 

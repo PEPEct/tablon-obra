@@ -36,9 +36,10 @@ async function enter(){
 }
 async function list(){
   try{const{members,me}=await accesos({action:'lista'});
-    $('l-a').replaceChildren(...members.map(m=>{const li=document.createElement('li'),s=document.createElement('span');s.textContent=m.email;li.append(s);
+    $('l-a').replaceChildren(...members.map(m=>{const li=document.createElement('li'),s=document.createElement('span');const tv=m.role==='tele',name=tv?'Tele de la caseta':m.email;s.textContent=name;li.append(s);
+      if(tv){const i=document.createElement('small');i.textContent='Solo lectura, conectada el '+new Date(m.created_at).toLocaleDateString('es-ES',{day:'numeric',month:'short'});s.append(i)}
       if(m.user_id===me){const i=document.createElement('small');i.textContent='Eres tú';s.append(i)}
-      else{const b=document.createElement('button');b.textContent='Quitar';b.setAttribute('aria-label','Quitar el acceso a '+m.email);b.onclick=()=>{
+      else{const b=document.createElement('button');b.textContent='Quitar';b.setAttribute('aria-label','Quitar el acceso a '+name);b.onclick=()=>{
         if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro? Quitar';setTimeout(()=>{b.dataset.ok='';b.textContent='Quitar'},5000);return}
         b.disabled=true;accesos({action:'quitar',user_id:m.user_id}).then(()=>{say('a-m','Acceso quitado. Sus tareas siguen en el tablón.',true);list()}).catch(e=>{say('a-m',e.message);b.disabled=false})};li.append(b)}
       return li}))}
@@ -47,6 +48,9 @@ async function list(){
 $('af').onsubmit=async e=>{e.preventDefault();const email=$('a-e').value.trim(),b=e.submitter;if(b)b.disabled=true;
   try{const{code}=await accesos({action:'invitar',email});$('a-t').value=`Entra en ${location.origin+location.pathname}\nPulsa «Tengo un código» y usa:\nCorreo: ${email}\nCódigo: ${code}\nCaduca en 7 días.`;$('a-o').hidden=false;say('a-m','Envíale este mensaje. El código sirve una sola vez.',true)}
   catch(x){say('a-m',x.message)}if(b)b.disabled=false};
+$('a-tv').onclick=async()=>{$('a-tv').disabled=true;
+  try{const{code}=await accesos({action:'codigo-tele'});say('a-tvm',`En el navegador de la tele abre ${location.host+location.pathname.replace(/[^/]*$/,'')}tele y escribe este código: ${code}. Caduca en 30 minutos.`,true)}
+  catch(x){say('a-tvm',x.message)}$('a-tv').disabled=false};
 $('a-c').onclick=()=>navigator.clipboard.writeText($('a-t').value).then(()=>say('a-m','Copiado.',true)).catch(()=>{$('a-t').select();say('a-m','Selecciona el texto y cópialo.',true)});
 $('out').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};
 
