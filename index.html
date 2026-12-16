@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tablón de obra</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://bdvogmzrfxqlecuqrqvw.supabase.co wss://bdvogmzrfxqlecuqrqvw.supabase.co; base-uri 'none'; form-action 'self'">
+<meta name="theme-color" content="#613640">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-title" content="Tablón">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Open+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171213);--ink:light-dark(#171415,#f5f1ef);--mut:light-dark(#5a605e,#b9b5b1);--col:light-dark(#f0f2eb,#231d1e);--card:light-dark(#fff,#322a2b);--soft:light-dark(#e4e8dc,#443a3b);--line:light-dark(#c9cec3,#5c5253);--a:#613640;--slate:#667070;--red:light-dark(#a8131c,#ff9d97);--stop:light-dark(#f8e3df,#5a2a2d);--bar:light-dark(#613640,#c98e9b);--r:10px;--h:"Space Grotesk",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--h);line-height:1.15;margin:0;font-weight:500}
+h2{font-size:26px}h3{font-size:20px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:var(--r);padding:8px 14px;font-weight:600;cursor:pointer;background:var(--soft)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid light-dark(#171415,#fff);outline-offset:2px}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+.main{background:var(--a);color:#fff}.main:hover:enabled{background:#4b262d}
+.ghost{background:none;text-decoration:underline;text-underline-offset:3px;padding-inline:6px}
+.hint{color:var(--mut);font-size:15px;margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#login{min-height:100dvh;display:grid;place-items:center;padding:16px;background:#613640}
+#xf{width:min(400px,100%);background:var(--bg);border-radius:16px;padding:24px}
+#xf input{display:block;width:100%;min-height:48px;margin-top:4px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);font-weight:400}
+#xf button{width:100%;margin-top:14px}.err{color:var(--red);font-weight:600;font-size:15px;margin:10px 0 0}.err:empty,.hint:empty{display:none}
+#a-t{display:block;width:100%;margin:10px 0 6px;padding:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);font-size:15px}
+</style></head><body>
+<div id="login" hidden><form id="xf"><h1 style="font-size:32px">Tablón de obra</h1>
+<label for="x-e">Correo</label><input id="x-e" type="email" required autocomplete="username" maxlength="200">
+<div id="x-code" hidden><label for="x-c">Código de invitación</label><input id="x-c" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"></div>
+<label for="x-p" id="x-pl">Contraseña</label><input id="x-p" type="password" required autocomplete="current-password" maxlength="72">
+<p id="x-m" role="alert"></p><button class="main" id="x-go">Entrar</button><button type="button" class="ghost" id="x-sw">Tengo un código</button>
+<p class="hint" id="x-h">Si has olvidado la contraseña, pide a tu compañero un código nuevo desde Configuración.</p></form></div>
+<div id="app" hidden>
+<style>
+header{color:#fff;--q:#6b747366;background:linear-gradient(var(--slate) 0 0) 100% 100%/18px 18px no-repeat,linear-gradient(var(--q) 0 0) calc(100% - 18px) 100%/18px 18px no-repeat,linear-gradient(var(--q) 0 0) 100% calc(100% - 18px)/18px 18px no-repeat,var(--a)}
+header :focus-visible{outline-color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:0 24px;align-items:center;padding-top:8px}
+h1{font-size:28px;flex:0 1 auto;overflow-wrap:anywhere}
+#views{display:flex;gap:20px;order:2;flex:1 1 auto}
+#views button{background:none;border-radius:0;padding:10px 0;min-height:52px;border-bottom:3px solid transparent;font-weight:500}
+#views button[aria-current=page]{border-color:#fff;font-weight:700}
+.me{order:3;margin:0 18px 0 auto;display:flex;gap:8px;align-items:center;font-weight:500}
+.me select{min-height:44px;max-width:150px;border:0;border-radius:var(--r);padding:6px 10px;background:#fff;color:#613640;font-weight:600}
+@media(max-width:800px){.me{order:1}#views{flex-basis:100%;gap:16px}h1{flex:1 1 0;font-size:25px}}
+@media(max-width:400px){#views{font-size:15px;gap:14px}}
+.note{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:15px;color:var(--mut);margin:0;padding-block:12px}
+</style>
+<header><div class="w top"><h1 id="h1">Tablón de obra</h1><nav id="views" aria-label="Secciones"><button id="to-tablon" data-v="tablon">Tablón</button><button id="to-semana" data-v="semana">Semana</button><button id="to-mejora" data-v="mejora">Mejora</button><button id="to-configuracion" data-v="configuracion">Configuración</button></nav><label class="me" for="me">Soy <select id="me"></select></label></div></header>
+<main class="w">
+<p class="note" id="state" role="status">Cargando tareas…</p>
+<div id="v-tablon">
+<style>
+#kpi{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;padding-top:16px}
+#kpi button{background:var(--col);text-align:start;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;font-weight:500;font-size:15px;line-height:1.3}
+#kpi b{font:500 28px/1.1 var(--h)}#kpi .hot b{color:var(--red)}
+#kpi button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.bar{display:block;height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--bar)}
+.nav{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding-top:16px}
+#crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;font-weight:600;flex:1 1 auto}
+#crumbs button{background:none;padding-inline:0 4px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;text-align:start}
+#crumbs strong{font:500 23px/1.15 var(--h);overflow-wrap:anywhere}
+#folders{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
+#folders:empty{display:none}
+#folders button{display:flex;align-items:center;gap:10px;background:none;border:1px solid var(--line);text-align:start;overflow-wrap:anywhere}
+#folders button:hover{background:var(--col)}
+#folders button::before{content:"";flex:none;width:19px;height:15px;background:var(--bar);clip-path:polygon(0 0,40% 0,50% 18%,100% 18%,100% 100%,0 100%)}
+#folders button.over{outline:3px dashed var(--ink);outline-offset:2px}
+#folders small{font-size:15px;font-weight:500;color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;padding-block:14px;align-items:center}
+#filters{display:flex;gap:4px;flex:0 1 auto;background:var(--col);border-radius:var(--r);padding:3px;overflow-x:auto}
+#filters button{background:none;flex:none;padding-inline:12px;border-radius:8px;font-weight:500}
+#filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+#q{flex:1 1 170px;min-height:46px;border:1px solid var(--line);border-radius:var(--r);background:transparent;padding:8px 12px}
+#tabs{display:none;gap:4px;margin-bottom:10px;background:var(--col);border-radius:var(--r);padding:3px}
+#tabs button{flex:1 1 auto;padding-inline:4px;background:none;border-radius:8px;font-weight:500}#tabs button[aria-pressed=true]{background:var(--a);color:#fff}
+#board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-bottom:90px}
+#board section{background:var(--col);border-radius:14px;padding:14px 10px;min-height:46vh}
+#board section.over,.day.over{outline:3px dashed var(--ink)}
+#board h2{font-size:20px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 6px 12px}
+#board h2 small{font:400 14px "Open Sans",system-ui,sans-serif;color:var(--mut)}#board h2 .full{color:var(--red);font-weight:700}
+.sub{font-weight:600;font-size:15px;margin:16px 6px 8px;color:var(--red)}
+article{background:var(--card);border-radius:var(--r);margin-bottom:8px;padding:4px 12px 10px;border:1px solid light-dark(#dfe3d8,#443a3b)}
+.open{display:block;width:100%;text-align:start;background:none;border-radius:4px;padding:8px 0 2px;line-height:1.35;overflow-wrap:anywhere}
+.meta{color:var(--mut);font-size:15px;overflow-wrap:anywhere}.meta b{color:var(--red)}
+.stop{background:var(--stop);border-radius:6px;padding:5px 9px;margin-top:8px;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px}
+.act span{flex:1 1 auto;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;overflow-wrap:anywhere}
+#board h2 span{white-space:nowrap}.act button:last-child{margin-left:auto}
+.av{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 14px/1 var(--h);font-style:normal}
+.av.n{border:2px dashed var(--mut)}
+.empty{color:var(--mut);padding:0 6px;margin:0}
+@media(max-width:680px){#tabs{display:flex}#board{grid-template-columns:minmax(0,1fr)}#board section{display:none;min-height:0}#board section.on{display:block}#board h2 span:first-child{display:none}#board h2:not(:has(small)){display:none}#filters{flex-basis:100%}#kpi button{padding:10px}#kpi{grid-template-columns:1.5fr 1fr 1fr;gap:8px}#new{position:fixed;right:16px;bottom:16px;z-index:2;min-height:54px;padding-inline:22px;box-shadow:0 4px 16px #0005}}
+</style>
+<div id="kpi"></div>
+<nav class="nav" aria-label="Carpetas"><div id="crumbs"></div><button class="ghost" id="fedit" hidden>Editar carpeta</button><button class="ghost" id="fnew" disabled>Nueva carpeta</button></nav>
+<div id="folders"></div>
+<div class="tools"><div id="filters" role="group" aria-label="Filtrar por persona"></div><input id="q" type="search" placeholder="Buscar tarea o zona" aria-label="Buscar tarea o zona"><button id="new" class="main" disabled>Nueva tarea</button></div>
+<div class="note" id="demo" hidden><span>Tareas de ejemplo para probar el tablón.</span><button class="ghost" id="clear">Borrar ejemplos</button></div>
+<div id="tabs" role="group" aria-label="Estado"></div>
+<div id="board"></div>
+</div>
+<style>
+.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding-block:20px 14px}
+.head div{display:flex;gap:6px}
+#days{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.day{background:var(--col);border-radius:14px;padding:12px 10px}
+.day h3{font-size:18px;display:flex;justify-content:space-between;align-items:center;padding-left:4px}
+.day.now{box-shadow:inset 0 0 0 2px var(--bar)}
+.day h3 button{width:44px;background:none;font-size:22px;line-height:1;padding:0}
+.it{display:flex;gap:9px;align-items:flex-start;width:100%;text-align:start;background:var(--card);font-weight:500;line-height:1.35;margin-top:6px;padding:10px;overflow-wrap:anywhere}
+.it .av{width:24px;height:24px;font-size:13px}.it span{flex:1}.it small{display:block;font-size:14px;color:var(--mut)}.it small b{color:var(--red)}
+.it.ok .t{text-decoration:line-through;color:var(--mut)}
+.pend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-block:28px 60px}
+.pend>div>div{margin-top:4px}.pend .it{background:var(--col)}
+.two-up{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;padding-bottom:28px}
+.r{margin-top:14px}.r div{display:flex;justify-content:space-between;gap:10px}.r b{font-family:var(--h);font-weight:600}.r .bar{height:14px;border-radius:7px}
+.rut{background:var(--col);border-radius:14px;padding:18px;margin-bottom:60px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.rut p{margin:4px 0 0;font-size:15px}
+@media(max-width:760px){#days,.pend,.two-up,.rut{grid-template-columns:minmax(0,1fr)}.pend,.two-up{gap:28px}}
+</style>
+<div id="v-semana" hidden>
+<div class="head"><div style="display:block"><h2 id="wk"></h2><p class="hint" id="wp"></p></div><div><button id="w-prev">Anterior</button><button id="w-now">Hoy</button><button id="w-next">Siguiente</button></div></div>
+<div id="days"></div>
+<div class="pend"><div><h2>Sin planificar</h2><p class="hint">Dales fecha solo si están listas para hacerse.</p><div id="nodate"></div></div><div><h2>Atrasadas</h2><p class="hint">Termínalas o replanifícalas con su causa.</p><div id="lates"></div></div></div>
+</div>
+<div id="v-mejora" hidden>
+<div class="head"><h2>Qué está fallando y cuánto cumplimos</h2></div>
+<div class="two-up"><section><h3>Plan cumplido por semana</h3><p class="hint">Tareas terminadas en su fecha, sobre las planificadas.</p><div id="ppc"></div></section><section><h3>Causas de retraso</h3><p class="hint">Últimas seis semanas, de más a menos frecuente.</p><div id="why"></div></section></div>
+<div class="rut"><div><h3>Cada mañana</h3><p>Cinco minutos en el tablón: qué se termina hoy y qué está frenado.</p></div><div><h3>Antes de empezar otra</h3><p>Termina lo que tienes en curso. Si está frenada, quitad el freno primero.</p></div><div><h3>Cada viernes</h3><p>Planificad la semana siguiente y atacad la causa de retraso que más se repite.</p></div></div>
+</div>
+<style>
+#v-configuracion{padding-bottom:60px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.cols section{background:var(--col);border-radius:14px;padding:16px}
+.cols p{margin:4px 0 10px;color:var(--mut);font-size:15px}
+.cols ul{list-style:none;margin:0 0 12px;padding:0}
+.cols li{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:var(--r);margin-bottom:6px;padding:6px 6px 6px 12px}
+.cols li span{flex:1;overflow-wrap:anywhere;font-weight:600}.cols li small{display:block;color:var(--mut);font-size:14px;font-weight:400}
+.cols li i{flex:none;width:22px;height:22px;border-radius:50%}
+.cols li button{flex:none;padding-inline:12px}
+.cols form label{margin-top:8px}
+.cols form input,dialog input:not([type=checkbox]),dialog select,dialog textarea{display:block;width:100%;min-height:46px;margin-top:4px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);font-weight:400}
+.sw{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:14px 0 0}.sw legend{font-weight:600;padding:0 0 4px}
+.sw label{margin:0;position:relative;width:44px;height:44px}
+dialog .sw input:not([type=checkbox]){position:absolute;inset:0;width:44px;height:44px;min-height:0;margin:0;padding:0;appearance:none;border:0;border-radius:50%;background:var(--c);cursor:pointer}
+.sw input:checked{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+@media(max-width:480px){.cols [data-sub]{display:none}}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="v-configuracion" hidden>
+<div class="head"><h2>Configuración</h2></div>
+<div class="cols">
+<section><h3>Accesos</h3><p>Quién puede entrar con su correo y contraseña.</p><ul id="l-a"></ul><form id="af"><label for="a-e">Invitar o dar un código nuevo</label><input id="a-e" type="email" required maxlength="200" autocomplete="off" placeholder="Correo de la persona"><p id="a-m" role="status"></p><div id="a-o" hidden><textarea id="a-t" rows="5" readonly aria-label="Mensaje de invitación"></textarea><button type="button" id="a-c">Copiar mensaje</button></div><div class="row"><button type="button" class="ghost" id="out" style="margin-right:auto">Cerrar sesión</button><button class="main">Crear código</button></div></form></section>
+<section><h3>Compañeros</h3><p>Quién puede tener tareas asignadas y con qué color sale.</p><ul id="l-p"></ul><button class="main" id="add-p">Añadir compañero</button></section>
+<section><h3>Zonas de la obra</h3><p>Las que podrás elegir al crear una tarea.</p><ul id="l-z"></ul><button class="main" id="add-z">Añadir zona</button></section>
+<section><h3>Carpetas</h3><p>Todas las carpetas y subcarpetas del tablón.</p><ul id="l-f"></ul><button class="main" id="add-f">Añadir carpeta</button></section>
+<section><h3>Tablón</h3><p>Título, columnas y cuántas tareas puede tener en curso cada persona.</p><form id="bf"><label for="b-title">Título</label><input id="b-title" required maxlength="40" autocomplete="off"><label for="b-todo">Primera columna</label><input id="b-todo" required maxlength="18" autocomplete="off"><label for="b-doing">Segunda columna</label><input id="b-doing" required maxlength="18" autocomplete="off"><label for="b-done">Tercera columna</label><input id="b-done" required maxlength="18" autocomplete="off"><label for="b-wip">Máximo en curso por persona</label><input id="b-wip" type="number" min="1" max="20" step="1" required><div class="row"><button class="main">Guardar</button></div></form></section>
+</div></div>
+</main>
+<style>
+dialog{width:min(520px,calc(100vw - 24px));border:0;border-radius:16px;padding:20px;background:var(--bg);color:var(--ink);max-height:92dvh;overflow:auto}
+select option{background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+label{display:block;font-weight:600;margin-top:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--a)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}#del{margin-right:auto;color:var(--red)}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:var(--r);padding:8px 14px;display:flex;gap:10px;align-items:center;z-index:5;width:max-content;max-width:calc(100vw - 32px)}
+#toast button{background:none;text-decoration:underline;padding:4px}
+</style>
+<dialog id="dlg" aria-labelledby="dt"><form id="f"><h2 id="dt">Nueva tarea</h2>
+<label for="f-t">Qué hay que hacer</label><input id="f-t" required maxlength="140" autocomplete="off">
+<label for="f-f">Carpeta</label><select id="f-f"></select>
+<label for="f-z">Zona de la obra</label><select id="f-z"></select><input id="f-zn" maxlength="60" placeholder="Nombre de la zona nueva" aria-label="Nombre de la zona nueva" autocomplete="off" hidden>
+<div class="two"><div><label for="f-w">Asignada a</label><select id="f-w"></select></div><div><label for="f-s">Estado</label><select id="f-s"></select></div></div>
+<div class="two"><div><label for="f-d">Fecha prevista</label><input id="f-d" type="date"></div><div><label for="f-b">Qué la frena</label><select id="f-b"></select></div></div>
+<input id="f-bn" maxlength="120" placeholder="Detalle del freno, ej.: falta firma" aria-label="Detalle del freno" autocomplete="off" hidden>
+<label class="chk" for="f-u"><input id="f-u" type="checkbox">Es urgente</label>
+<label for="f-n" style="margin-top:0">Notas</label><textarea id="f-n" rows="3" maxlength="1000" placeholder="Material, medidas, avisos…"></textarea>
+<div class="row"><button type="button" id="del">Eliminar</button><button type="button" data-x>Cancelar</button><button class="main">Guardar</button></div></form></dialog>
+<dialog id="ed" aria-labelledby="eh"><form id="ef"><h2 id="eh"></h2>
+<label for="e-n">Nombre</label><input id="e-n" required maxlength="60" autocomplete="off">
+<fieldset class="sw" id="e-c"><legend>Color</legend></fieldset>
+<p class="hint" id="e-h"></p>
+<div class="row"><button type="button" id="e-del" style="margin-right:auto;color:var(--red)">Eliminar</button><button type="button" data-x>Cancelar</button><button class="main">Guardar</button></div></form></dialog>
+<dialog id="fd" aria-labelledby="fh"><form id="ff"><h2 id="fh">Nueva carpeta</h2>
+<label for="c-n">Nombre</label><input id="c-n" required maxlength="60" autocomplete="off">
+<label for="c-p">Dentro de</label><select id="c-p"></select>
+<p class="hint" id="c-h">Si la eliminas, sus tareas y subcarpetas no se borran: pasan a la carpeta de arriba.</p>
+<div class="row"><button type="button" id="c-del" style="margin-right:auto;color:var(--red)">Eliminar</button><button type="button" data-x>Cancelar</button><button class="main">Guardar</button></div></form></dialog>
+<dialog id="wd" aria-labelledby="wh"><form id="wf"><h2 id="wh"></h2><p class="hint" id="wt"></p>
+<div id="w-dl"><label for="w-d">Nueva fecha</label><input id="w-d" type="date"></div>
+<label for="w-w">Causa</label><select id="w-w" required></select>
+<p class="hint">Sirve para ver en «Mejora» qué se repite, no para buscar culpables.</p>
+<div class="row"><button type="button" data-x>Cancelar</button><button class="main">Guardar</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+<script src="acceso.js"></script>
+</body></html>

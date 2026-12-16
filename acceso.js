@@ -1,0 +1,64 @@
+// Conexión con Supabase, pantalla de acceso y gestión de accesos.
+{
+const URL_SB='https://bdvogmzrfxqlecuqrqvw.supabase.co',KEY='sb_publishable_mSLjJqIVFw73rWzG-murqQ_mPxknWpe'; // clave pública: los permisos los decide la base de datos
+const sb=supabase.createClient(URL_SB,KEY),$=i=>document.getElementById(i);
+let rows=new Map(),loaded=false,busy=null,dirty=false,subs=[];
+const snap=r=>({id:r?.id,exists:!!r,data:()=>r?.data});
+const emit=()=>subs.forEach(f=>f());
+async function fetchAll(){const m=new Map();for(let a=0;;a+=1000){const{data,error}=await sb.from('docs').select('collection,id,data').order('collection').order('id').range(a,a+999);if(error)throw error;for(const r of data)m.set(r.collection+'/'+r.id,r);if(data.length<1000)return m}}
+// Si llega un cambio mientras se lee, se vuelve a leer para no mostrar datos viejos.
+function reload(){if(busy){dirty=true;return busy}
+  return busy=(async()=>{try{let m;do{dirty=false;m=await fetchAll()}while(dirty);rows=m;loaded=true;emit()}finally{busy=null}})()}
+const quiet=()=>reload().catch(e=>console.error(e));
+async function write(q,apply){const{error}=await q;if(error)throw error;if(busy)dirty=true;apply();emit()}
+const doc=p=>{const[collection,id]=p.split('/');return{
+  set:data=>write(sb.from('docs').upsert({collection,id,data}),()=>rows.set(p,{collection,id,data})),
+  update:d=>write(sb.rpc('merge_doc',{c:collection,i:id,d}),()=>rows.set(p,{collection,id,data:{...rows.get(p)?.data,...d}})),
+  delete:()=>write(sb.from('docs').delete().eq('collection',collection).eq('id',id),()=>rows.delete(p)),
+  onSnapshot:f=>{const g=()=>f(snap(rows.get(p)));subs.push(g);if(loaded)g()}}};
+window.tablonDb={doc,collection:c=>({onSnapshot:f=>{const g=()=>f({docs:[...rows.values()].filter(r=>r.collection===c).map(snap)});subs.push(g);if(loaded)g()}})};
+async function accesos(body){
+  const{data,error}=await sb.functions.invoke('accesos',{body});
+  if(!error)return data;
+  let m='';try{m=(await error.context.json()).error}catch{}
+  throw Error(m||'No hay conexión. Inténtalo de nuevo.')}
+const say=(id,m,ok)=>{$(id).textContent=m;$(id).className=ok?'hint':'err'};
+
+let inside=false;
+async function enter(){
+  if(inside)return;inside=true;
+  $('login').hidden=true;$('app').hidden=false;
+  let t;sb.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},()=>{clearTimeout(t);t=setTimeout(quiet,120)}).subscribe(s=>{if(s==='SUBSCRIBED')quiet()});
+  addEventListener('online',quiet);document.addEventListener('visibilitychange',()=>{if(!document.hidden)quiet()});
+  window.arrancarTablon();
+  for(let w=2000;;w=Math.min(w*2,30000)){try{await reload();break}catch(e){console.error(e);$('state').hidden=false;$('state').textContent='No se han podido cargar las tareas. Reintentando…';await new Promise(r=>setTimeout(r,w))}}
+  list();
+}
+async function list(){
+  try{const{members,me}=await accesos({action:'lista'});
+    $('l-a').replaceChildren(...members.map(m=>{const li=document.createElement('li'),s=document.createElement('span');s.textContent=m.email;li.append(s);
+      if(m.user_id===me){const i=document.createElement('small');i.textContent='Eres tú';s.append(i)}
+      else{const b=document.createElement('button');b.textContent='Quitar';b.setAttribute('aria-label','Quitar el acceso a '+m.email);b.onclick=()=>{
+        if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro? Quitar';setTimeout(()=>{b.dataset.ok='';b.textContent='Quitar'},5000);return}
+        b.disabled=true;accesos({action:'quitar',user_id:m.user_id}).then(()=>{say('a-m','Acceso quitado. Sus tareas siguen en el tablón.',true);list()}).catch(e=>{say('a-m',e.message);b.disabled=false})};li.append(b)}
+      return li}))}
+  catch(e){if(/no tiene acceso/.test(e.message)){await sb.auth.signOut().catch(()=>{});sessionStorage.setItem('aviso',e.message);location.reload()}else say('a-m',e.message)}
+}
+$('af').onsubmit=async e=>{e.preventDefault();const email=$('a-e').value.trim(),b=e.submitter;if(b)b.disabled=true;
+  try{const{code}=await accesos({action:'invitar',email});$('a-t').value=`Entra en ${location.origin+location.pathname}\nPulsa «Tengo un código» y usa:\nCorreo: ${email}\nCódigo: ${code}\nCaduca en 7 días.`;$('a-o').hidden=false;say('a-m','Envíale este mensaje. El código sirve una sola vez.',true)}
+  catch(x){say('a-m',x.message)}if(b)b.disabled=false};
+$('a-c').onclick=()=>navigator.clipboard.writeText($('a-t').value).then(()=>say('a-m','Copiado.',true)).catch(()=>{$('a-t').select();say('a-m','Selecciona el texto y cópialo.',true)});
+$('out').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};
+
+let alta=false;
+function mode(a){alta=a;$('x-code').hidden=!a;$('x-c').required=a;$('x-p').autocomplete=a?'new-password':'current-password';$('x-p').minLength=a?10:0;$('x-pl').textContent=a?'Elige una contraseña (mínimo 10 caracteres)':'Contraseña';$('x-go').textContent=a?'Crear acceso y entrar':'Entrar';$('x-sw').textContent=a?'Ya tengo contraseña':'Tengo un código';$('x-h').hidden=a;say('x-m','')}
+$('x-sw').onclick=()=>mode(!alta);
+$('xf').onsubmit=async e=>{e.preventDefault();const email=$('x-e').value.trim(),password=$('x-p').value;$('x-go').disabled=true;say('x-m','Un momento…',true);
+  try{if(alta){await accesos({action:'alta',email,password,code:$('x-c').value});mode(false)}
+    const{error}=await sb.auth.signInWithPassword({email,password});
+    if(error)throw Error(error.code==='invalid_credentials'?'El correo o la contraseña no son correctos.':error.status===429?'Demasiados intentos. Espera un momento.':'No se ha podido entrar. Revisa la conexión.');
+    $('x-p').value='';say('x-m','');enter()}
+  catch(x){say('x-m',x.message)}$('x-go').disabled=false};
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&inside)location.reload()});
+sb.auth.getSession().then(({data})=>{if(data?.session)enter();else{$('login').hidden=false;const a=sessionStorage.getItem('aviso');if(a){say('x-m',a);sessionStorage.removeItem('aviso')}}});
+}
