@@ -44,16 +44,18 @@ header{color:#fff;--q:#6b747366;background:linear-gradient(var(--slate) 0 0) 100
 header :focus-visible{outline-color:#fff}
 .top{display:flex;flex-wrap:wrap;gap:0 24px;align-items:center;padding-top:8px}
 h1{font-size:28px;flex:0 1 auto;overflow-wrap:anywhere}
+#logo{width:58px;height:58px;object-fit:contain;flex:none;margin:0 -10px 8px 0}
 #views{display:flex;gap:20px;order:2;flex:1 1 auto}
 #views button{background:none;border-radius:0;padding:10px 0;min-height:52px;border-bottom:3px solid transparent;font-weight:500}
 #views button[aria-current=page]{border-color:#fff;font-weight:700}
 .me{order:3;margin:0 18px 0 auto;display:flex;gap:8px;align-items:center;font-weight:500}
 .me select{min-height:44px;max-width:150px;border:0;border-radius:var(--r);padding:6px 10px;background:#fff;color:#613640;font-weight:600}
 @media(max-width:800px){.me{order:1}#views{flex-basis:100%;gap:16px}h1{flex:1 1 0;font-size:25px}}
-@media(max-width:400px){#views{font-size:15px;gap:14px}}
+@media(max-width:800px){.top{column-gap:12px}#logo{margin:0}.me{margin-right:0}}
+@media(max-width:400px){#logo{width:54px;height:54px}#views{font-size:15px;gap:14px}}
 .note{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:15px;color:var(--mut);margin:0;padding-block:12px}
 </style>
-<header><div class="w top"><h1 id="h1">Tablón de obra</h1><nav id="views" aria-label="Secciones"><button id="to-tablon" data-v="tablon">Tablón</button><button id="to-semana" data-v="semana">Semana</button><button id="to-mejora" data-v="mejora">Mejora</button><button id="to-configuracion" data-v="configuracion">Configuración</button></nav><label class="me" for="me">Soy <select id="me"></select></label></div></header>
+<header><div class="w top"><img id="logo" src="logo.png" alt="Beta Conkret" width="60" height="60"><h1 id="h1">Tablón de obra</h1><nav id="views" aria-label="Secciones"><button id="to-tablon" data-v="tablon">Tablón</button><button id="to-semana" data-v="semana">Semana</button><button id="to-mejora" data-v="mejora">Mejora</button><button id="to-configuracion" data-v="configuracion">Configuración</button></nav><label class="me" for="me">Soy <select id="me"></select></label></div></header>
 <main class="w">
 <p class="note" id="state" role="status">Cargando tareas…</p>
 <div id="v-tablon">

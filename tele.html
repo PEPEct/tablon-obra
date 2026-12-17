@@ -15,6 +15,7 @@ body{margin:0;height:100vh;overflow:hidden;background:#fff;color:#171415;font-fa
 h1,h2,.num{font-family:"Space Grotesk",Arial,sans-serif;font-weight:500;margin:0;line-height:1.1}
 #tv{height:100vh;display:grid;grid-template-rows:auto 1.15fr 1fr;grid-template-columns:100%}
 header{background:#613640;color:#fff;padding:1.1rem 2.2rem;display:grid;grid-template-columns:1fr auto auto;grid-column-gap:3.5rem;align-items:center}
+#name{display:flex;align-items:center}#name img{height:6.4rem;width:6.4rem;object-fit:contain;flex:none;margin:-.5rem 1.6rem -.5rem 0}
 h1{font-size:3rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 header .num{font-size:3rem}header p{margin:0;font-size:1.3rem}
 #clock{text-align:right}
@@ -51,7 +52,7 @@ h2{font-size:1.75rem;margin-bottom:.6rem;flex:none}
 </style></head><body>
 <div id="pair" hidden><form id="pf"><h2>Conectar esta tele</h2><p>En el móvil, entra en el tablón y ve a Configuración, Accesos. Pulsa «Conectar una tele» y escribe aquí el código.</p>
 <input id="code" aria-label="Código de la tele" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button id="go">Conectar</button><p id="err" role="alert"></p></form></div>
-<div id="tv" hidden><header><h1 id="title"></h1><div><div class="num" id="ppc"></div><p id="ppt"></p></div><div id="clock"><div class="num" id="time"></div><p id="date"></p></div></header>
+<div id="tv" hidden><header><div id="name"><img src="logo.png" alt="Beta Conkret"><h1 id="title"></h1></div><div><div class="num" id="ppc"></div><p id="ppt"></p></div><div id="clock"><div class="num" id="time"></div><p id="date"></p></div></header>
 <div id="days"></div><div id="panels"></div></div>
 <div id="off" hidden></div>
 <script src="vendor/supabase-tele.js"></script><script src="tele.js"></script></body></html>
