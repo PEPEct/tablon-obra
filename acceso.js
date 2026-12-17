@@ -35,6 +35,14 @@ async function enter(){
   for(let w=2000;;w=Math.min(w*2,30000)){try{await reload();break}catch(e){console.error(e);$('state').hidden=false;$('state').textContent='No se han podido cargar las tareas. Reintentando…';await new Promise(r=>setTimeout(r,w))}}
   list();tgState();
 }
+// Lugar del tiempo para la tele. La posición se redondea a 1 km aproximadamente.
+let wx=null,wxPos=null;
+const wxTip=()=>say('wx-m',wxPos?'Ubicación lista. Pon el nombre del lugar y guarda.':wx?`Guardado: ${wx.name} (${wx.lat}, ${wx.lon}). Para cambiar de sitio, pulsa el botón estando en la obra.`:'Estando en la obra, pulsa «Usar mi ubicación actual».',true);
+doc('config/weather').onSnapshot(s=>{const d=s.data()||null;if(JSON.stringify(d)===JSON.stringify(wx)&&$('wx-m').textContent)return;wx=d;if(document.activeElement!==$('wx-n')&&!wxPos)$('wx-n').value=d?.name||'';wxTip()});
+$('wx-g').onclick=()=>{if(!navigator.geolocation)return say('wx-m','Este navegador no da la ubicación.');say('wx-m','Buscando…',true);
+  navigator.geolocation.getCurrentPosition(p=>{const r=n=>Math.round(n*100)/100;wxPos={lat:r(p.coords.latitude),lon:r(p.coords.longitude)};$('wx-n').value='';$('wx-n').focus();wxTip()},e=>say('wx-m',e.code===1?'Tienes que permitir la ubicación en el navegador.':'No se ha podido obtener la ubicación. Inténtalo al aire libre.'),{timeout:20000,maximumAge:60000})};
+$('wxf').onsubmit=async e=>{e.preventDefault();const name=$('wx-n').value.trim(),p=wxPos||wx;if(!name)return;if(!p)return say('wx-m','Pulsa antes «Usar mi ubicación actual».');
+  try{const d={name,lat:p.lat,lon:p.lon};wxPos=null;await doc('config/weather').set(d);say('wx-m','Guardado. La tele lo mostrará en un momento.',true)}catch{wxPos=p;say('wx-m','No se ha podido guardar. Revisa la conexión.')}};
 // Avisos por Telegram
 const nombre=id=>[...$('me').options].find(o=>o.value===id)?.textContent||'';
 let tgWait;

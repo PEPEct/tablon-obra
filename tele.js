@@ -15,6 +15,52 @@ var wk=function(d){var x=new Date(d+'T12:00:00');return add(d,-((x.getDay()+6)%7
 var fmt=function(d,o){return new Date(d+'T12:00:00').toLocaleDateString('es-ES',o)};
 var get=function(c){return rows.filter(function(r){return r.collection===c}).map(function(r){return Object.assign({},r.data,{id:r.id})})};
 
+// --- Tiempo: datos abiertos de MET Norway. El lugar se elige en Configuración (config/weather).
+var WX={key:'',series:[],next:0};
+var SUN='<circle cx="12" cy="12" r="4.6" fill="#f2b632"/><g stroke="#f2b632" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M19.1 4.9l-1.9 1.9M6.8 17.2l-1.9 1.9"/></g>';
+var MOON='<path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z" fill="#d8c98a"/>';
+var cloud=function(dy,c){return '<path transform="translate(0 '+dy+')" d="M7 19a4.4 4.4 0 0 1-.5-8.8A5.6 5.6 0 0 1 17.2 11 4 4 0 0 1 17.5 19z" fill="'+c+'"/>'};
+function icon(code){
+  code=String(code||'');var night=/_night$/.test(code),s;
+  var star='<g transform="translate(7 -1) scale(.62)">'+(night?MOON:SUN)+'</g>';
+  var drops='<g stroke="#4a9fd8" stroke-width="1.9" stroke-linecap="round"><path d="M8 18.4l-1 3M12.4 18.4l-1 3M16.8 18.4l-1 3"/></g>';
+  if(/thunder/.test(code))s=cloud(-4,'#8d9696')+'<path d="M12.6 14l-3 4.6h2.6l-1 4 3.8-5.2h-2.6l1.2-3.4z" fill="#f2b632"/>';
+  else if(/snow|sleet/.test(code))s=cloud(-4,'#a9b1b1')+'<g fill="#7fc0e8"><circle cx="8" cy="19" r="1.3"/><circle cx="12.4" cy="21" r="1.3"/><circle cx="16.4" cy="19" r="1.3"/></g>';
+  else if(/rain/.test(code))s=(/showers/.test(code)?star:'')+cloud(-4,'#a9b1b1')+drops;
+  else if(/fog/.test(code))s='<g stroke="#a9b1b1" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M6 12h14M4 16h16M7 20h10"/></g>';
+  else if(/clearsky/.test(code))s=night?MOON:SUN;
+  else if(/fair|partly/.test(code))s=star+cloud(0,'#b9c0c0');
+  else s=cloud(-2,'#a9b1b1');
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">'+s+'</svg>'}
+function wxText(c){c=String(c||'');return /thunder/.test(c)?'Tormenta':/snow/.test(c)?'Nieve':/sleet/.test(c)?'Aguanieve':/heavyrain/.test(c)?'Lluvia fuerte':/lightrain/.test(c)?'Lluvia débil':/rain/.test(c)?'Lluvia':/fog/.test(c)?'Niebla':/clearsky/.test(c)?'Despejado':/fair/.test(c)?'Casi despejado':/partly/.test(c)?'Nubes y claros':'Nublado'}
+var r0=function(n){var x=Math.round(n);return x===0?0:x};
+function place(){var w=get('config').filter(function(c){return c.id==='weather'})[0];return w&&isFinite(w.lat)&&isFinite(w.lon)&&w.lat!==null&&w.lon!==null?w:null}
+function wxLoad(){
+  var p=on&&place();if(!p)return;
+  var key=(+p.lat).toFixed(2)+','+(+p.lon).toFixed(2),now=Date.now();
+  if(key!==WX.key){WX={key:key,series:[],next:0}}
+  if(now<WX.next)return;
+  // Cada media hora, con un margen al azar como pide el servicio. El navegador respeta su caducidad.
+  WX.next=now+(30+Math.random()*5)*60000;var mine=WX;
+  fetch('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat='+key.split(',')[0]+'&lon='+key.split(',')[1]).then(function(r){if(!r.ok)throw Error('tiempo '+r.status);return r.json()}).then(function(j){mine.series=j.properties.timeseries;if(mine===WX)render()}).catch(function(e){console.error(e);mine.next=Date.now()+600000});
+}
+function forecast(){
+  var now=Date.now(),L=WX.series.map(function(s){var d=new Date(s.time);return{t:+d,d:iso(d),h:d.getHours(),x:s.data}}).filter(function(s){return s.t>now-3600000});
+  if(!L.length||L[0].t>now+3600000*2)return null;
+  var days={},end=0;
+  L.forEach(function(s){
+    var o=days[s.d]||(days[s.d]={max:-99,min:99,mm:0,sym:'',off:99}),one=s.x.next_1_hours,six=s.x.next_6_hours,T=s.x.instant.details.air_temperature;
+    o.max=Math.max(o.max,T);o.min=Math.min(o.min,T);
+    if(!one&&six&&six.details.air_temperature_max!=null&&s.h<18){o.max=Math.max(o.max,six.details.air_temperature_max);o.min=Math.min(o.min,six.details.air_temperature_min)}
+    var b=one||six;if(b&&s.t>=end){o.mm+=b.details.precipitation_amount||0;end=s.t+(one?1:6)*3600000}
+    var y=six||one,off=Math.abs(s.h-10);if(y&&off<o.off){o.off=off;o.sym=y.summary.symbol_code}
+  });
+  var c=L[0],t0=iso(new Date()),wet=L.filter(function(s){return s.d===t0&&s.x.next_1_hours&&s.x.next_1_hours.details.precipitation_amount>=.2}),rain='Sin más lluvia prevista hoy';
+  if(wet.length){var a=wet[0],z=a;wet.forEach(function(s){if(s.t-z.t===3600000)z=s});var to=(z.h+1)%24;rain=(a===c?'Lluvia hasta las ':'Lluvia de '+a.h+' a ')+(to||24)+' h'}
+  var wind=0;L.forEach(function(s){if(s.d===t0)wind=Math.max(wind,s.x.instant.details.wind_speed*3.6)});
+  var n=c.x.next_1_hours||c.x.next_6_hours;
+  return{days:days,temp:c.x.instant.details.air_temperature,wind:c.x.instant.details.wind_speed*3.6,top:wind,sym:n?n.summary.symbol_code:'',rain:rain}}
+
 function render(){
   if(!on)return;
   var conf={},names={a:'Compañero 1',b:'Compañero 2'};
@@ -37,10 +83,12 @@ function render(){
   $('ppc').textContent=n?ok+' de '+n:'0';$('ppt').textContent=n?'cumplidas esta semana':'planificadas esta semana';
   var days=[0,1,2,3,4,5,6].map(function(i){return add(w,i)}).filter(function(d,i){return i<5||d===t0||tasks.some(function(t){return t.due===d})});
   $('days').style.gridTemplateColumns=days.map(function(d){return d===t0?'1.5fr':'1fr'}).join(' ');
-  var box=function(k,cls,h,none){return '<section class="'+cls+'"><h2>'+h+'</h2><div class="list" id="l-'+k+'" data-none="'+none+'"></div><p class="more" id="m-'+k+'"></p></section>'};
+  var P=place(),F=P&&forecast(),dayWx=function(k){var o=F&&F.days[k];return o&&o.sym?'<div class="wx">'+icon(o.sym)+r0(o.max)+'° / '+r0(o.min)+'°'+(o.mm>=.5?' · '+(o.mm<10?String(Math.round(o.mm*10)/10).replace('.',','):Math.round(o.mm))+' mm':'')+'</div>':''};
+  var box=function(k,cls,h,none){return '<section class="'+cls+'"><h2>'+h+'</h2>'+dayWx(k)+'<div class="list" id="l-'+k+'" data-none="'+none+'"></div><p class="more" id="m-'+k+'"></p></section>'};
   $('days').innerHTML=days.map(function(d){return box(d,d===t0?'now':'',d===t0?'Hoy, '+fmt(d,{weekday:'long'})+' '+(+d.slice(8)):fmt(d,{weekday:'long'})+' '+(+d.slice(8)),d===t0?'Nada previsto para hoy':'')}).join('');
   var open=tasks.filter(function(t){return !done(t)}),doing=open.filter(function(t){return t.status==='doing'}),stop=open.filter(function(t){return t.block}),lat=open.filter(late),free=open.filter(function(t){return !okd(t.due)&&t.status!=='doing'&&!t.block});
-  $('panels').innerHTML=box('doing','',esc(conf.doing||'En curso')+' '+doing.length,'Nadie tiene nada empezado')+box('stop',stop.length?'hot':'','Frenadas '+stop.length,'Ninguna')+box('late',lat.length?'hot':'','Atrasadas '+lat.length,'Ninguna. Vais al día')+box('free','','Sin fecha '+free.length,'Todo planificado');
+  $('panels').innerHTML=box('doing','',esc(conf.doing||'En curso')+' '+doing.length,'Nadie tiene nada empezado')+box('stop',stop.length?'hot':'','Frenadas '+stop.length,'Ninguna')+box('late',lat.length?'hot':'','Atrasadas '+lat.length,'Ninguna. Vais al día')+box('free','','Sin fecha '+free.length,'Todo planificado')+(P?'<section id="wx"><h2>Tiempo en '+esc(P.name)+'</h2>'+(F?'<div class="big">'+icon(F.sym)+'<div class="num">'+r0(F.temp)+'°</div></div><p><b>'+wxText(F.sym)+'</b></p><p>'+F.rain+'</p><p>Viento '+r0(F.wind)+' km/h, máximo hoy '+r0(F.top)+'</p>':'<p>Cargando la previsión…</p>')+'<p class="src">Datos: MET Norway</p></section>':'');
+  $('panels').className=P?'five':'';
   days.forEach(function(d){fill(d,tasks.filter(function(t){return t.due===d}).sort(sort),item(flags))});
   fill('doing',doing.sort(sort),item(flags));
   fill('stop',stop.sort(sort),item(function(t){return esc(t.block)+(t.blockNote?'. '+esc(t.blockNote):'')}));
@@ -66,7 +114,7 @@ function load(){
   if(!on)return;if(busy){again=true;return}busy=true;again=false;
   all(0,[]).then(function(d){
     if(!d.length)return sb.auth.getUser().then(function(u){var st=u.error&&u.error.status;if(st===401||st===403||st===404)leave();else{okAt=new Date();rows=d;render();clock()}});
-    okAt=new Date();rows=d;render();clock()
+    okAt=new Date();rows=d;wxLoad();render();clock()
   }).catch(function(e){console.error(e);if(!okAt)okAt=new Date(0)}).then(function(){busy=false;if(again)load()});
 }
 function enter(){if(on)return;on=true;$('pair').hidden=true;$('tv').hidden=false;clock();load();
