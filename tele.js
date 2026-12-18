@@ -1,4 +1,4 @@
-/*v*/(function(){var v='e6f578eb4c',d=document.documentElement;if(d.getAttribute('data-ver')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
+/*v*/(function(){var v='22fc4c0f12',d=document.documentElement;if(d.getAttribute('data-ver')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
 // Vista para tele: solo lectura, sin botones. Sintaxis conservadora para navegadores de tele.
 (function(){
 var SB='https://bdvogmzrfxqlecuqrqvw.supabase.co',KEY='sb_publishable_mSLjJqIVFw73rWzG-murqQ_mPxknWpe';
@@ -82,7 +82,12 @@ function render(){
     if(okd(t.due)&&wk(t.due)===w){n++;if(done(t)&&(!t.doneAt||iso(new Date(t.doneAt))<=t.due))ok++}});
   $('title').textContent=conf.title||'Tablón de obra';
   $('ppc').textContent=n?ok+' de '+n:'0';$('ppt').textContent=n?'cumplidas esta semana':'planificadas esta semana';
-  var days=[0,1,2,3,4,5,6].map(function(i){return add(w,i)}).filter(function(d,i){return i<5||d===t0||tasks.some(function(t){return t.due===d})});
+  // Cinco días laborables seguidos desde hoy; en fin de semana, desde el lunes.
+  var dow=function(d){return new Date(d+'T12:00:00').getDay()},days=[];
+  for(var q=t0;days.length<5;q=add(q,1))if(dow(q)%6)days.push(q);
+  // Lo previsto para un sábado o domingo sale en el viernes anterior (o en la primera columna), con su fecha.
+  var col=function(d){if(!okd(d)||d<t0||dow(d)%6)return d;var f=add(d,dow(d)===6?-1:-2);return f<days[0]?days[0]:f};
+  var dayFlags=function(t){var f=flags(t),x=okd(t.due)&&!(dow(t.due)%6)&&!done(t)?'Para el '+fmt(t.due,{weekday:'long',day:'numeric'}):'';return x&&f?x+' · '+f:x||f};
   $('days').style.gridTemplateColumns=days.map(function(d){return d===t0?'1.5fr':'1fr'}).join(' ');
   var P=place(),F=P&&forecast(),dayWx=function(k){var o=F&&F.days[k];return o&&o.sym?'<div class="wx">'+icon(o.sym)+r0(o.max)+'° / '+r0(o.min)+'°'+(o.mm>=.5?' · '+(o.mm<10?String(Math.round(o.mm*10)/10).replace('.',','):Math.round(o.mm))+' mm':'')+'</div>':''};
   var box=function(k,cls,h,none){return '<section class="'+cls+'"><h2>'+h+'</h2>'+dayWx(k)+'<div class="list" id="l-'+k+'" data-none="'+none+'"></div><p class="more" id="m-'+k+'"></p></section>'};
@@ -90,7 +95,7 @@ function render(){
   var open=tasks.filter(function(t){return !done(t)}),doing=open.filter(function(t){return t.status==='doing'}),stop=open.filter(function(t){return t.block}),lat=open.filter(late),free=open.filter(function(t){return !okd(t.due)&&t.status!=='doing'&&!t.block});
   $('panels').innerHTML=box('doing','',esc(conf.doing||'En curso')+' '+doing.length,'Nadie tiene nada empezado')+box('stop',stop.length?'hot':'','Frenadas '+stop.length,'Ninguna')+box('late',lat.length?'hot':'','Atrasadas '+lat.length,'Ninguna. Vais al día')+box('free','','Sin fecha '+free.length,'Todo planificado')+(P?'<section id="wx"><h2>Tiempo en '+esc(P.name)+'</h2>'+(F?'<div class="big">'+icon(F.sym)+'<div class="num">'+r0(F.temp)+'°</div></div><p><b>'+wxText(F.sym)+'</b></p><p>'+F.rain+'</p><p>Viento '+r0(F.wind)+' km/h, máximo hoy '+r0(F.top)+'</p>':'<p>Cargando la previsión…</p>')+'<p class="src">Datos: MET Norway</p></section>':'');
   $('panels').className=P?'five':'';
-  days.forEach(function(d){fill(d,tasks.filter(function(t){return t.due===d}).sort(sort),item(flags))});
+  days.forEach(function(d){fill(d,tasks.filter(function(t){return col(t.due)===d}).sort(sort),item(dayFlags))});
   fill('doing',doing.sort(sort),item(flags));
   fill('stop',stop.sort(sort),item(function(t){return esc(t.block)+(t.blockNote?'. '+esc(t.blockNote):'')}));
   fill('late',lat.sort(sort),item(function(t){return 'Era para el '+fmt(t.due,{weekday:'short',day:'numeric',month:'short'})}));
