@@ -11,3 +11,5 @@ Tablón de tareas para equipos de obra, con plan semanal, frenos y causas de ret
 Las tareas y los usuarios están en Supabase, no en este repositorio. La clave de `acceso.js` es la pública: los permisos los aplica la base de datos (solo los miembros leen y escriben).
 
 Se publica con GitHub Pages desde la rama `main`, carpeta raíz.
+
+Antes de publicar cambios: `python3 version.py`, que iguala la versión de las páginas y su código.
