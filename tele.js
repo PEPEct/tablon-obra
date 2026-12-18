@@ -69,11 +69,11 @@ function render(){
   var fold={};get('folders').forEach(function(f){fold[f.id]=f.name});
   var tasks=get('tasks'),t0=iso(new Date()),w=wk(t0);
   var done=function(t){return t.status==='done'},late=function(t){return okd(t.due)&&!done(t)&&t.due<t0};
-  var per=function(t){return ppl.filter(function(p){return p.id===t.who})[0]};
+  var team=function(t){var l=Array.isArray(t.whos)&&t.whos.indexOf(t.who)>=0?t.whos:[t.who];return ppl.filter(function(p){return l.indexOf(p.id)>=0})};
   var sort=function(x,y){return (done(x)-done(y))||((y.urgent?1:0)-(x.urgent?1:0))||String(x.due||'').localeCompare(String(y.due||''))||((x.createdAt||0)-(y.createdAt||0))};
   var item=function(extra){return function(t){
-    var p=per(t),bits=[p?esc(p.name):'Sin asignar',esc(fold[t.folder]||'')].filter(Boolean).join(' · '),red=extra?extra(t):'';
-    return '<div class="it'+(done(t)?' ok':'')+'">'+(p?'<div class="av" style="background:'+(COL[p.color]||COL[0])+'">'+esc(String(p.name).trim().charAt(0).toUpperCase())+'</div>':'<div class="av n"></div>')+'<div><b>'+esc(t.title)+'</b><small>'+bits+'</small>'+(red?'<small class="red">'+red+'</small>':'')+'</div></div>'}};
+    var l=team(t),bits=[l.length?l.map(function(p){return esc(p.name)}).join(', '):'Sin asignar',esc(fold[t.folder]||'')].filter(Boolean).join(' · '),red=extra?extra(t):'';
+    return '<div class="it'+(done(t)?' ok':'')+'">'+'<div class="avs">'+(l.map(function(p){return '<div class="av" style="background:'+(COL[p.color]||COL[0])+'">'+esc(String(p.name).trim().charAt(0).toUpperCase())+'</div>'}).join('')||'<div class="av n"></div>')+'</div>'+'<div><b>'+esc(t.title)+'</b><small>'+bits+'</small>'+(red?'<small class="red">'+red+'</small>':'')+'</div></div>'}};
   var flags=function(t){return done(t)?'':t.block?'Frenada: '+esc(t.block):late(t)?'Atrasada':t.urgent?'Urgente':''};
   // Mismo cálculo que el tablón: cada fecha prevista es un compromiso.
   var n=0,ok=0;tasks.forEach(function(t){

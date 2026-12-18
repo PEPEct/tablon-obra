@@ -59,15 +59,19 @@ async function board() {
   const of = (c: string): Obj[] => rows.filter((r) => r.collection === c).map((r) => ({ ...r.data, id: r.id }));
   const folder: Obj = {};
   for (const f of of("folders")) folder[f.id] = f.name;
-  return { tasks: of("tasks"), folder };
+  const name: Obj = {}, two = of("config").find((c) => c.id === "people") ?? {}, ppl = of("people");
+  for (const p of ppl.length ? ppl : [{ id: "a", name: two.a }, { id: "b", name: two.b }]) name[p.id] = p.name;
+  return { tasks: of("tasks"), folder, name };
 }
+// Una tarea puede ser de varias personas: «whos» son todas y «who», la primera.
+const whos = (t: Obj): string[] => Array.isArray(t.whos) && t.whos.includes(t.who) ? t.whos : t.who && t.who !== "n" ? [t.who] : [];
 const line = (t: Obj, folder: Obj, extra = "") => `• ${esc(cut(t.title, 70))}${folder[t.folder] ? ` <i>(${esc(cut(folder[t.folder], 30))})</i>` : ""}${extra}`;
 const list = (h: string, l: string[]) => l.length ? `\n\n<b>${h}</b>\n${l.slice(0, 7).join("\n")}${l.length > 7 ? `\n… y ${l.length - 7} más` : ""}` : "";
 
 function diario(b: { tasks: Obj[]; folder: Obj }, person: string) {
-  const t0 = iso(new Date()), open = b.tasks.filter((t) => t.status !== "done"), mine = open.filter((t) => t.who === person);
+  const t0 = iso(new Date()), open = b.tasks.filter((t) => t.status !== "done"), mine = open.filter((t) => whos(t).includes(person));
   const late = mine.filter((t) => okd(t.due) && t.due < t0), today = mine.filter((t) => t.due === t0), stop = mine.filter((t) => t.block);
-  const free = open.filter((t) => t.due === t0 && (!t.who || t.who === "n"));
+  const free = open.filter((t) => t.due === t0 && !whos(t).length);
   return list("Para hoy", today.map((t) => line(t, b.folder, t.block ? " — frenada" : t.urgent ? " — urgente" : ""))) +
     list("Atrasadas", late.map((t) => line(t, b.folder, `, era para el ${fmt(t.due)}`))) +
     list("Frenadas", stop.map((t) => line(t, b.folder, `: ${stopText(t)}`))) +
@@ -99,12 +103,13 @@ async function interno(b: Obj) {
   if (!links.length) return { sent: 0 };
   let sent = 0;
   if (b.kind === "asignada" || b.kind === "frenada") {
-    const t = b.task as Obj, to = links.filter((l) => l.person === t.who && l.user_id !== b.actor);
+    const t = b.task as Obj, to = links.filter((l) => (Array.isArray(b.to) ? b.to : whos(t)).includes(l.person) && l.user_id !== b.actor);
     if (!to.length) return { sent };
-    const { folder } = await board(), stop = t.block ? `\nFrenada: ${stopText(t)}` : "";
-    const text = (b.kind === "asignada" ? "<b>Te han asignado una tarea</b>\n" : "<b>Han frenado una tarea tuya</b>\n") + line(t, folder).slice(2) +
-      (t.urgent ? "\nUrgente" : "") + (okd(t.due) ? `\nPara el ${fmt(t.due)}` : "") + stop + `\n<a href="${WEB}">Abrir el tablón</a>`;
-    for (const l of to) if (await send(l.chat_id, text)) sent++;
+    const { folder, name } = await board(), stop = t.block ? `\nFrenada: ${stopText(t)}` : "";
+    const others = (p: string) => whos(t).filter((k) => k !== p && name[k]).map((k) => esc(cut(name[k], 30))).join(", ");
+    const text = (p: string) => (b.kind === "asignada" ? "<b>Te han asignado una tarea</b>\n" : "<b>Han frenado una tarea tuya</b>\n") + line(t, folder).slice(2) +
+      (t.urgent ? "\nUrgente" : "") + (okd(t.due) ? `\nPara el ${fmt(t.due)}` : "") + (others(p) ? `\nCompartida con ${others(p)}` : "") + stop + `\n<a href="${WEB}">Abrir el tablón</a>`;
+    for (const l of to) if (await send(l.chat_id, text(l.person))) sent++;
   } else if (b.kind === "diario" || b.kind === "semanal") {
     const d = await board();
     for (const l of links) {

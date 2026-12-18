@@ -97,6 +97,7 @@ article{background:var(--card);border-radius:var(--r);margin-bottom:8px;padding:
 .act span{flex:1 1 auto;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;overflow-wrap:anywhere}
 #board h2 span{white-space:nowrap}.act button:last-child{margin-left:auto}
 .av{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 14px/1 var(--h);font-style:normal}
+.act .avs,.it .avs{flex:none;display:flex;gap:0}.avs .av+.av{margin-left:-7px;box-shadow:0 0 0 2px var(--card)}
 .av.n{border:2px dashed var(--mut)}
 .empty{color:var(--mut);padding:0 6px;margin:0}
 @media(max-width:680px){#tabs{display:flex}#board{grid-template-columns:minmax(0,1fr)}#board section{display:none;min-height:0}#board section.on{display:block}#board h2 span:first-child{display:none}#board h2:not(:has(small)){display:none}#filters{flex-basis:100%}#kpi button{padding:10px}#kpi{grid-template-columns:1.5fr 1fr 1fr;gap:8px}#new{position:fixed;right:16px;bottom:16px;z-index:2;min-height:54px;padding-inline:22px;box-shadow:0 4px 16px #0005}}
@@ -174,6 +175,10 @@ select option{background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0009}
 label{display:block;font-weight:600;margin-top:12px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.ppl{border:0;padding:0;margin:12px 0 0}.ppl legend{font-weight:600;padding:0 0 4px}#f-w{display:flex;flex-wrap:wrap;gap:8px}
+#f-w label{margin:0;position:relative;cursor:pointer}#f-w input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+#f-w span{display:flex;align-items:center;min-height:44px;padding:8px 16px;border:2px solid var(--line);border-radius:22px;overflow-wrap:anywhere}
+#f-w input:checked+span{background:var(--c);border-color:var(--c);color:#fff}#f-w input:checked+span::before{content:"✓";margin-right:7px}#f-w input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--a)}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}#del{margin-right:auto;color:var(--red)}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:var(--r);padding:8px 14px;display:flex;gap:10px;align-items:center;z-index:5;width:max-content;max-width:calc(100vw - 32px)}
@@ -183,7 +188,8 @@ label{display:block;font-weight:600;margin-top:12px}
 <label for="f-t">Qué hay que hacer</label><input id="f-t" required maxlength="140" autocomplete="off">
 <label for="f-f">Carpeta</label><select id="f-f"></select>
 <label for="f-z">Zona de la obra</label><select id="f-z"></select><input id="f-zn" maxlength="60" placeholder="Nombre de la zona nueva" aria-label="Nombre de la zona nueva" autocomplete="off" hidden>
-<div class="two"><div><label for="f-w">Asignada a</label><select id="f-w"></select></div><div><label for="f-s">Estado</label><select id="f-s"></select></div></div>
+<fieldset class="ppl"><legend>Asignada a (una o varias personas)</legend><div id="f-w"></div></fieldset>
+<label for="f-s">Estado</label><select id="f-s"></select>
 <div class="two"><div><label for="f-d">Fecha prevista</label><input id="f-d" type="date"></div><div><label for="f-b">Qué la frena</label><select id="f-b"></select></div></div>
 <input id="f-bn" maxlength="120" placeholder="Detalle del freno, ej.: falta firma" aria-label="Detalle del freno" autocomplete="off" hidden>
 <label class="chk" for="f-u"><input id="f-u" type="checkbox">Es urgente</label>
