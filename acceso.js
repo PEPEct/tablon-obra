@@ -1,4 +1,4 @@
-/*v*/(function(){var v='b46570f051',d=document.documentElement;if(d.getAttribute('data-v')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
+/*v*/(function(){var v='e6f578eb4c',d=document.documentElement;if(d.getAttribute('data-ver')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
 // Conexión con Supabase, pantalla de acceso y gestión de accesos.
 {
 const URL_SB='https://bdvogmzrfxqlecuqrqvw.supabase.co',KEY='sb_publishable_mSLjJqIVFw73rWzG-murqQ_mPxknWpe'; // clave pública: los permisos los decide la base de datos
