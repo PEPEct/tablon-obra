@@ -1,4 +1,4 @@
-/*v*/(function(){var v='22fc4c0f12',d=document.documentElement;if(d.getAttribute('data-ver')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
+/*v*/(function(){var v='ac26252407',d=document.documentElement;if(d.getAttribute('data-ver')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
 // Vista para tele: solo lectura, sin botones. Sintaxis conservadora para navegadores de tele.
 (function(){
 var SB='https://bdvogmzrfxqlecuqrqvw.supabase.co',KEY='sb_publishable_mSLjJqIVFw73rWzG-murqQ_mPxknWpe';
@@ -116,12 +116,25 @@ function turn(){var ch=false;for(var k in pages){var p=pages[k];if(p.n&&p.n<p.to
 function clock(){var d=new Date();$('time').textContent=p2(d.getHours())+':'+p2(d.getMinutes());$('date').textContent=d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
   var old=okAt&&d-okAt>150000;$('off').hidden=!on||!old;if(old)$('off').textContent='Sin conexión. Datos de las '+p2(okAt.getHours())+':'+p2(okAt.getMinutes())}
 function all(from,acc){return sb.from('docs').select('collection,id,data').order('collection').order('id').range(from,from+999).then(function(r){if(r.error)throw r.error;acc=acc.concat(r.data);return r.data.length<1000?acc:all(from+1000,acc)})}
+var fixing=null;
+function renew(){
+  if(fixing)return fixing;
+  fixing=sb.auth.refreshSession().then(function(r){
+    var e=r.error,st=e&&e.status;
+    // Sesión anulada (tele quitada en Accesos): volver a pedir código. Otros fallos: se reintenta en la próxima carga.
+    if(e&&(st===400||st===401||st===403||/refresh/i.test(e.message||''))){leave();return false}
+    return !e;
+  }).catch(function(){return false}).then(function(ok){fixing=null;return ok});
+  return fixing;
+}
+function expired(e){return e&&(e.status===401||e.code==='PGRST301'||e.code==='PGRST303'||/jwt/i.test(e.message||''))}
+function keep(){if(!on)return;sb.auth.getSession().then(function(r){var s=r.data&&r.data.session;if(s&&s.expires_at&&s.expires_at*1000-Date.now()<15*60000)renew()})}
 function load(){
   if(!on)return;if(busy){again=true;return}busy=true;again=false;
   all(0,[]).then(function(d){
     if(!d.length)return sb.auth.getUser().then(function(u){var st=u.error&&u.error.status;if(st===401||st===403||st===404)leave();else{okAt=new Date();rows=d;render();clock()}});
     okAt=new Date();rows=d;wxLoad();render();clock()
-  }).catch(function(e){console.error(e);if(!okAt)okAt=new Date(0)}).then(function(){busy=false;if(again)load()});
+  }).catch(function(e){console.error(e);if(!okAt)okAt=new Date(0);if(expired(e))return renew().then(function(ok){if(ok)again=true})}).then(function(){busy=false;if(again)load()});
 }
 function enter(){if(on)return;on=true;$('pair').hidden=true;$('tv').hidden=false;clock();load();
   chan=sb.channel('tele').on('postgres_changes',{event:'*',schema:'public',table:'docs'},function(){clearTimeout(chan.t);chan.t=setTimeout(load,200)}).subscribe();
@@ -135,7 +148,7 @@ $('pf').onsubmit=function(e){e.preventDefault();$('go').disabled=true;$('err').t
   .catch(function(x){$('err').textContent=x.message}).then(function(){$('go').disabled=false})};
 sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'&&on)setTimeout(leave,0)});
 sb.auth.getSession().then(function(r){if(r.data&&r.data.session)enter();else leave()});
-setInterval(load,60000);setInterval(turn,12000);
+setInterval(load,60000);setInterval(keep,5*60000);setInterval(turn,12000);
 setInterval(function(){clock();var d=new Date();
   // De madrugada se recarga para coger versiones nuevas, solo si hay conexión.
   if(d.toDateString()!==booted&&d.getHours()>=4){booted=d.toDateString();fetch('tele.html',{cache:'no-store'}).then(function(r){if(r.ok)location.reload()}).catch(function(){})}},10000);
