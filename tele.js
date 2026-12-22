@@ -1,4 +1,4 @@
-/*v*/(function(){var v='ac26252407',d=document.documentElement;if(d.getAttribute('data-ver')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
+/*v*/(function(){var v='6be4215a9f',d=document.documentElement;if(d.getAttribute('data-ver')===v)return;try{if(Date.now()-(+sessionStorage.getItem('recarga')||0)<60000)return;sessionStorage.setItem('recarga',Date.now())}catch(e){return}fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()})})();
 // Vista para tele: solo lectura, sin botones. Sintaxis conservadora para navegadores de tele.
 (function(){
 var SB='https://bdvogmzrfxqlecuqrqvw.supabase.co',KEY='sb_publishable_mSLjJqIVFw73rWzG-murqQ_mPxknWpe';
@@ -6,14 +6,27 @@ var SB='https://bdvogmzrfxqlecuqrqvw.supabase.co',KEY='sb_publishable_mSLjJqIVFw
 var sb=supabase.createClient(SB,KEY,{auth:{storageKey:'tablon-tele',detectSessionInUrl:false}});
 var $=function(i){return document.getElementById(i)};
 var COL=['#2c5878','#b0502a','#5a6b2b','#69417a','#a3446a','#2a6a68','#7a5a24','#4f5654'];
-var rows=[],pages={},on=false,okAt=null,busy=false,again=false,chan=null,booted=new Date().toDateString();
+var rows=[],pages={},on=false,okAt=null,busy=false,again=false,chan=null,booted='';
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
 var p2=function(n){return (n<10?'0':'')+n};
-var iso=function(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+// Hora de Madrid sin fiarse del reloj ni de la zona horaria de la tele:
+// «skew» corrige el reloj con la hora del servidor y Intl convierte a Europe/Madrid.
+var skew=0,TZ='Europe/Madrid',PF=null;
+try{PF=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}catch(e){}
+var now=function(){return Date.now()+skew},dnow=function(){return new Date(now())};
+function mad(d){
+  if(PF&&PF.formatToParts){var o={};PF.formatToParts(d).forEach(function(p){o[p.type]=p.value});return{y:o.year,m:o.month,d:o.day,h:+o.hour%24,mi:+o.minute}}
+  // Sin Intl: hora peninsular calculada a mano (último domingo de marzo y de octubre, a la 1:00 UTC).
+  var y=d.getUTCFullYear(),last=function(m){var x=new Date(Date.UTC(y,m+1,0,1));return x-x.getUTCDay()*864e5},off=d>=last(2)&&d<last(9)?2:1,x=new Date(+d+off*36e5);
+  return{y:''+y,m:p2(x.getUTCMonth()+1),d:p2(x.getUTCDate()),h:x.getUTCHours(),mi:x.getUTCMinutes(),y2:x.getUTCFullYear()};
+}
+var iso=function(d){var o=mad(d);return (o.y2||o.y)+'-'+o.m+'-'+o.d};
+var hm=function(d){var o=mad(d);return p2(o.h)+':'+p2(o.mi)};
+function sync(){fetch('tele.html',{method:'HEAD',cache:'no-store'}).then(function(r){var t=Date.parse(r.headers.get('Date')||'');if(t){var k=t+500-Date.now();skew=Math.abs(k)>60000?k:0;clock();render()}}).catch(function(){})}
 var okd=function(d){return /^\d{4}-\d\d-\d\d$/.test(d||'')};
-var add=function(d,n){var x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return iso(x)};
-var wk=function(d){var x=new Date(d+'T12:00:00');return add(d,-((x.getDay()+6)%7))};
-var fmt=function(d,o){return new Date(d+'T12:00:00').toLocaleDateString('es-ES',o)};
+var add=function(d,n){return new Date(Date.parse(d+'T12:00:00Z')+n*864e5).toISOString().slice(0,10)};
+var wk=function(d){return add(d,-((new Date(d+'T12:00:00Z').getUTCDay()+6)%7))};
+var fmt=function(d,o){var x={timeZone:'UTC'};for(var k in o)x[k]=o[k];try{return new Date(d+'T12:00:00Z').toLocaleDateString('es-ES',x)}catch(e){return new Date(d+'T12:00:00').toLocaleDateString('es-ES',o)}};
 var get=function(c){return rows.filter(function(r){return r.collection===c}).map(function(r){return Object.assign({},r.data,{id:r.id})})};
 
 // --- Tiempo: datos abiertos de MET Norway. El lugar se elige en Configuración (config/weather).
@@ -38,16 +51,16 @@ var r0=function(n){var x=Math.round(n);return x===0?0:x};
 function place(){var w=get('config').filter(function(c){return c.id==='weather'})[0];return w&&isFinite(w.lat)&&isFinite(w.lon)&&w.lat!==null&&w.lon!==null?w:null}
 function wxLoad(){
   var p=on&&place();if(!p)return;
-  var key=(+p.lat).toFixed(2)+','+(+p.lon).toFixed(2),now=Date.now();
+  var key=(+p.lat).toFixed(2)+','+(+p.lon).toFixed(2),t=Date.now();
   if(key!==WX.key){WX={key:key,series:[],next:0}}
-  if(now<WX.next)return;
+  if(t<WX.next)return;
   // Cada media hora, con un margen al azar como pide el servicio. El navegador respeta su caducidad.
-  WX.next=now+(30+Math.random()*5)*60000;var mine=WX;
+  WX.next=t+(30+Math.random()*5)*60000;var mine=WX;
   fetch('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat='+key.split(',')[0]+'&lon='+key.split(',')[1]).then(function(r){if(!r.ok)throw Error('tiempo '+r.status);return r.json()}).then(function(j){mine.series=j.properties.timeseries;if(mine===WX)render()}).catch(function(e){console.error(e);mine.next=Date.now()+600000});
 }
 function forecast(){
-  var now=Date.now(),L=WX.series.map(function(s){var d=new Date(s.time);return{t:+d,d:iso(d),h:d.getHours(),x:s.data}}).filter(function(s){return s.t>now-3600000});
-  if(!L.length||L[0].t>now+3600000*2)return null;
+  var T=now(),L=WX.series.map(function(s){var d=new Date(s.time);return{t:+d,d:iso(d),h:mad(d).h,x:s.data}}).filter(function(s){return s.t>T-3600000});
+  if(!L.length||L[0].t>T+3600000*2)return null;
   var days={},end=0;
   L.forEach(function(s){
     var o=days[s.d]||(days[s.d]={max:-99,min:99,mm:0,sym:'',off:99}),one=s.x.next_1_hours,six=s.x.next_6_hours,T=s.x.instant.details.air_temperature;
@@ -56,7 +69,7 @@ function forecast(){
     var b=one||six;if(b&&s.t>=end){o.mm+=b.details.precipitation_amount||0;end=s.t+(one?1:6)*3600000}
     var y=six||one,off=Math.abs(s.h-10);if(y&&off<o.off){o.off=off;o.sym=y.summary.symbol_code}
   });
-  var c=L[0],t0=iso(new Date()),wet=L.filter(function(s){return s.d===t0&&s.x.next_1_hours&&s.x.next_1_hours.details.precipitation_amount>=.2}),rain='Sin más lluvia prevista hoy';
+  var c=L[0],t0=iso(dnow()),wet=L.filter(function(s){return s.d===t0&&s.x.next_1_hours&&s.x.next_1_hours.details.precipitation_amount>=.2}),rain='Sin más lluvia prevista hoy';
   if(wet.length){var a=wet[0],z=a;wet.forEach(function(s){if(s.t-z.t===3600000)z=s});var to=(z.h+1)%24;rain=(a===c?'Lluvia hasta las ':'Lluvia de '+a.h+' a ')+(to||24)+' h'}
   var wind=0;L.forEach(function(s){if(s.d===t0)wind=Math.max(wind,s.x.instant.details.wind_speed*3.6)});
   var n=c.x.next_1_hours||c.x.next_6_hours;
@@ -68,7 +81,7 @@ function render(){
   get('config').forEach(function(c){if(c.id==='board')conf=c;if(c.id==='people')names={a:c.a||names.a,b:c.b||names.b}});
   var ppl=get('people');if(!ppl.length)ppl=[{id:'a',name:names.a,color:0},{id:'b',name:names.b,color:1}];
   var fold={};get('folders').forEach(function(f){fold[f.id]=f.name});
-  var tasks=get('tasks'),t0=iso(new Date()),w=wk(t0);
+  var tasks=get('tasks'),t0=iso(dnow()),w=wk(t0);
   var done=function(t){return t.status==='done'},late=function(t){return okd(t.due)&&!done(t)&&t.due<t0};
   var team=function(t){var l=Array.isArray(t.whos)&&t.whos.indexOf(t.who)>=0?t.whos:[t.who];return ppl.filter(function(p){return l.indexOf(p.id)>=0})};
   var sort=function(x,y){return (done(x)-done(y))||((y.urgent?1:0)-(x.urgent?1:0))||String(x.due||'').localeCompare(String(y.due||''))||((x.createdAt||0)-(y.createdAt||0))};
@@ -83,7 +96,7 @@ function render(){
   $('title').textContent=conf.title||'Tablón de obra';
   $('ppc').textContent=n?ok+' de '+n:'0';$('ppt').textContent=n?'cumplidas esta semana':'planificadas esta semana';
   // Cinco días laborables seguidos desde hoy; en fin de semana, desde el lunes.
-  var dow=function(d){return new Date(d+'T12:00:00').getDay()},days=[];
+  var dow=function(d){return new Date(d+'T12:00:00Z').getUTCDay()},days=[];
   for(var q=t0;days.length<5;q=add(q,1))if(dow(q)%6)days.push(q);
   // Lo previsto para un sábado o domingo sale en el viernes anterior (o en la primera columna), con su fecha.
   var col=function(d){if(!okd(d)||d<t0||dow(d)%6)return d;var f=add(d,dow(d)===6?-1:-2);return f<days[0]?days[0]:f};
@@ -113,8 +126,8 @@ function fill(k,l,html){
   if(p.n<l.length){put(true);more.textContent=(p.from+1)+(p.n>1?' a '+(p.from+p.n):'')+' de '+l.length}
 }
 function turn(){var ch=false;for(var k in pages){var p=pages[k];if(p.n&&p.n<p.total){p.from=p.from+p.n>=p.total?0:p.from+p.n;ch=true}}if(ch)render()}
-function clock(){var d=new Date();$('time').textContent=p2(d.getHours())+':'+p2(d.getMinutes());$('date').textContent=d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
-  var old=okAt&&d-okAt>150000;$('off').hidden=!on||!old;if(old)$('off').textContent='Sin conexión. Datos de las '+p2(okAt.getHours())+':'+p2(okAt.getMinutes())}
+function clock(){var d=dnow();$('time').textContent=hm(d);$('date').textContent=fmt(iso(d),{weekday:'long',day:'numeric',month:'long'});
+  var old=okAt&&d-okAt>150000;$('off').hidden=!on||!old;if(old)$('off').textContent='Sin conexión. Datos de las '+hm(okAt)}
 function all(from,acc){return sb.from('docs').select('collection,id,data').order('collection').order('id').range(from,from+999).then(function(r){if(r.error)throw r.error;acc=acc.concat(r.data);return r.data.length<1000?acc:all(from+1000,acc)})}
 var fixing=null;
 function renew(){
@@ -132,8 +145,8 @@ function keep(){if(!on)return;sb.auth.getSession().then(function(r){var s=r.data
 function load(){
   if(!on)return;if(busy){again=true;return}busy=true;again=false;
   all(0,[]).then(function(d){
-    if(!d.length)return sb.auth.getUser().then(function(u){var st=u.error&&u.error.status;if(st===401||st===403||st===404)leave();else{okAt=new Date();rows=d;render();clock()}});
-    okAt=new Date();rows=d;wxLoad();render();clock()
+    if(!d.length)return sb.auth.getUser().then(function(u){var st=u.error&&u.error.status;if(st===401||st===403||st===404)leave();else{okAt=dnow();rows=d;render();clock()}});
+    okAt=dnow();rows=d;wxLoad();render();clock()
   }).catch(function(e){console.error(e);if(!okAt)okAt=new Date(0);if(expired(e))return renew().then(function(ok){if(ok)again=true})}).then(function(){busy=false;if(again)load()});
 }
 function enter(){if(on)return;on=true;$('pair').hidden=true;$('tv').hidden=false;clock();load();
@@ -148,9 +161,9 @@ $('pf').onsubmit=function(e){e.preventDefault();$('go').disabled=true;$('err').t
   .catch(function(x){$('err').textContent=x.message}).then(function(){$('go').disabled=false})};
 sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'&&on)setTimeout(leave,0)});
 sb.auth.getSession().then(function(r){if(r.data&&r.data.session)enter();else leave()});
-setInterval(load,60000);setInterval(keep,5*60000);setInterval(turn,12000);
-setInterval(function(){clock();var d=new Date();
+sync();setInterval(sync,3600000);setInterval(load,60000);setInterval(keep,5*60000);setInterval(turn,12000);
+setInterval(function(){clock();var d=dnow(),o=mad(d),day=iso(d);if(!booted)booted=day;
   // De madrugada se recarga para coger versiones nuevas, solo si hay conexión.
-  if(d.toDateString()!==booted&&d.getHours()>=4){booted=d.toDateString();fetch('tele.html',{cache:'no-store'}).then(function(r){if(r.ok)location.reload()}).catch(function(){})}},10000);
+  if(day!==booted&&o.h>=4){booted=day;fetch('tele.html',{cache:'no-store'}).then(function(r){if(r.ok)location.reload()}).catch(function(){})}},10000);
 addEventListener('online',load);addEventListener('resize',render);
 })();
